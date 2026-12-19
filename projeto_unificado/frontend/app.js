@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     // UTILITÁRIOS DE INTERFACE (Toast e Modal Customizado)
     // ============================================================
-    function mostrarToast(mensagem, tipo = 'sucesso') {
+    function mostrarToast(mensagem, tipo = 'sucesso', duracao = 3000) {
         let container = document.getElementById('toastContainer');
         if (!container) {
             container = document.createElement('div');
@@ -17,9 +17,13 @@ document.addEventListener('DOMContentLoaded', () => {
         toast.innerHTML = `<span>${mensagem}</span>`;
         container.appendChild(toast);
 
-        setTimeout(() => {
-            toast.remove();
-        }, 3000);
+        if (duracao > 0) {
+            setTimeout(() => {
+                toast.remove();
+            }, duracao);
+        }
+
+        return toast;
     }
 
     function confirmarAcao(titulo, mensagem) {
@@ -484,6 +488,26 @@ document.addEventListener('DOMContentLoaded', () => {
             );
 
             if (!confirmou) return;
+
+            console.log('Fracionamento confirmado; iniciando chamada para o CoppeliaSim.');
+            const avisoConexao = mostrarToast('Conectando ao CoppeliaSim...', 'info', 0);
+
+            try {
+                const respostaSimulacao = await fetch(`${API_BASE}/api/simulacao/simulation/start`, {
+                    method: 'POST'
+                });
+                const dadosSimulacao = await respostaSimulacao.json();
+                avisoConexao.remove();
+
+                if (!respostaSimulacao.ok || dadosSimulacao.status === 'error') {
+                    throw new Error(dadosSimulacao.message || 'Não foi possível iniciar a simulação do robô.');
+                }
+            } catch (erro) {
+                avisoConexao.remove();
+                console.error('Erro ao iniciar o robô do CoppeliaSim:', erro);
+                mostrarToast(erro.message || 'Erro de conexão ao iniciar o robô do CoppeliaSim.', 'erro');
+                return;
+            }
 
             const historicoFracionados = JSON.parse(localStorage.getItem('medicamentos_fracionados') || '[]');
 
